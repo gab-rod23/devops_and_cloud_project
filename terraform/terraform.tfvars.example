@@ -1,0 +1,20 @@
+# Valores de ejemplo. Para personalizarlos, copiar este archivo como
+# terraform.tfvars (ignorado por Git) y editar la copia.
+
+# Cluster de Kind
+cluster_name    = "devops-pf"
+kubeconfig_path = "~/.kube/devops-pf"
+
+# Conexion con Docker Desktop en Windows.
+# En Linux: "unix:///var/run/docker.sock"
+docker_host = "npipe:////./pipe/dockerDesktopLinuxEngine"
+
+# Red de Docker donde corren los nodos.
+# network_name debe coincidir con KIND_EXPERIMENTAL_DOCKER_NETWORK.
+network_name    = "devops-pf-net"
+network_subnet  = "172.30.0.0/16"
+network_gateway = "172.30.0.1"
+
+# Puertos de la PC que llegan al cluster
+http_port  = 80
+https_port = 443

@@ -1,0 +1,135 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Permisos minimos: cada job pide lo que necesite de mas.
+permissions:
+  contents: read
+
+# Un push nuevo a una rama cancela la corrida anterior. En main no se cancela nada.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/devops_excercise
+
+# Las actions se fijan por commit y no por version: un tag se puede mover, un commit no.
+jobs:
+  lint-test:
+    name: 1. Lint & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Lint (Checkstyle)
+        run: ./mvnw -B checkstyle:check
+      - name: Tests unitarios
+        run: ./mvnw -B test
+      - name: Guardar el reporte de tests
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reporte-tests
+          path: app/target/surefire-reports/
+          retention-days: 14
+
+  security:
+    name: 2. Security (codigo)
+    needs: lint-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Trivy - secretos y configuracion (Dockerfile, k8s, terraform)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  build-push:
+    name: 3. Build & Push
+    needs: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # Para publicar en GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir la imagen
+        run: |
+          docker build --pull \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "${IMAGE}:${GITHUB_SHA}" app
+      - name: Trivy - vulnerabilidades de la imagen
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: "true" # Solo las que ya tienen arreglo
+          exit-code: "1"
+      # En un pull request la imagen se construye y se escanea, pero no se publica.
+      - name: Publicar en GHCR
+        if: github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+  deploy:
+    name: 4. Deploy
+    needs: build-push
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: cmd # Windows bloquea los .ps1 que genera el runner con PowerShell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Usar el kubeconfig del cluster local
+        run: echo KUBECONFIG=%USERPROFILE%\.kube\devops-pf>>"%GITHUB_ENV%"
+      - name: Comprobar que el cluster responde
+        run: kubectl get nodes
+      # Reemplaza "devops-excercise:local" por la imagen recien publicada.
+      - name: Preparar el Deployment con la imagen de este commit
+        run: kubectl set image -f k8s/deployment.yaml "app=%IMAGE%:%GITHUB_SHA%" --local -o yaml > "%RUNNER_TEMP%\deployment.yaml"
+      - name: Copiar el Deployment preparado
+        run: move /Y "%RUNNER_TEMP%\deployment.yaml" k8s\deployment.yaml
+      - name: Aplicar los manifiestos
+        run: kubectl apply -f k8s/
+      - name: Esperar la actualizacion
+        run: kubectl rollout status deployment/devops-excercise --timeout=180s
+      - name: Probar la app
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors http://localhost/api/v1/hello
+      - name: Mostrar el estado final
+        run: kubectl get all,hpa,ingress

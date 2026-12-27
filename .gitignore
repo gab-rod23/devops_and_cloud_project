@@ -1,0 +1,30 @@
+# --- Maven ---
+target/
+
+# --- Terraform ---
+# El state puede guardar secretos en texto plano.
+# Se versionan: terraform.tfvars.example y .terraform.lock.hcl
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+crash.log
+
+# --- Secretos y credenciales ---
+.env
+*.env
+*kubeconfig*
+
+# --- IDEs ---
+.vscode/
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+
+# --- Logs y sistema operativo ---
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-excercise
+  labels:
+    app: devops-excercise
+spec:
+  type: ClusterIP # Solo accesible desde adentro del cluster
+  selector:
+    app: devops-excercise # Los pods con esta etiqueta
+  ports:
+    - name: http
+      port: 80
+      targetPort: http # El puerto "http" del contenedor (8080)

@@ -1,0 +1,35 @@
+package com.example.devops_excercise.controller;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.example.devops_excercise.dto.HelloResponse;
+import com.example.devops_excercise.service.HelloService;
+
+@WebMvcTest(HelloController.class)
+class HelloControllerTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private HelloService helloService;
+
+	@Test
+	void helloReturnsGreeting() throws Exception {
+		given(helloService.getGreeting()).willReturn(new HelloResponse("Hello World"));
+
+		mockMvc.perform(get("/api/v1/hello"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.message").value("Hello World"));
+	}
+
+}

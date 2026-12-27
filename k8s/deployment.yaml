@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-excercise
+  labels:
+    app: devops-excercise
+spec:
+  replicas: 2 # Punto de partida: despues la cantidad la maneja el HPA
+  selector:
+    matchLabels:
+      app: devops-excercise
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1 # Crea un pod nuevo antes de sacar uno viejo
+      maxUnavailable: 0 # Nunca baja de la cantidad pedida
+  template:
+    metadata:
+      labels:
+        app: devops-excercise
+    spec:
+      automountServiceAccountToken: false # La app no usa la API de Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001 # El mismo UID del Dockerfile
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: devops-excercise:local # El pipeline la reemplaza por la de GHCR
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true # No puede modificar su propio disco
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp # Tomcat necesita escribir aca
+          resources:
+            requests: # Lo que se le reserva
+              cpu: 200m
+              memory: 256Mi
+            limits: # El maximo que puede usar
+              cpu: "1"
+              memory: 512Mi
+          startupProbe: # Le da hasta 150 s para arrancar
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe: # Si falla, reinicia el contenedor
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe: # Si falla, deja de recibir trafico
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+          lifecycle:
+            preStop: # Espera a que el Service deje de mandarle trafico
+              sleep:
+                seconds: 5
+      volumes:
+        - name: tmp
+          emptyDir: {}
