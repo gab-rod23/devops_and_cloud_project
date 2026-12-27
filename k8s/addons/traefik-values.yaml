@@ -1,0 +1,37 @@
+# Ingress controller: recibe el trafico que entra a la PC por los puertos 80 y 443.
+# helm upgrade --install traefik traefik --repo https://traefik.github.io/charts \
+#   --version 43.4.0 -n traefik --create-namespace -f k8s/addons/traefik-values.yaml
+
+# Terraform publica los puertos 80 y 443 solo en el nodo control-plane,
+# asi que Traefik tiene que correr ahi.
+nodeSelector:
+  ingress-ready: "true"
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+ports:
+  web:
+    hostPort: 80
+  websecure:
+    hostPort: 443
+
+# Kind no tiene balanceador de carga: se entra por hostPort.
+service:
+  spec:
+    type: ClusterIP
+
+# Dos pods no pueden usar el mismo hostPort: saca el viejo antes de crear el nuevo.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

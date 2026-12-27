@@ -15,6 +15,8 @@ RUN ./mvnw -B package -DskipTests
 #---------------------------
 FROM eclipse-temurin:21-jre-alpine
 
+#Instalar los parches de seguridad de Alpine
+RUN apk upgrade --no-cache
 
 RUN addgroup -S -g 10001 app-group && adduser -S -u 10001 -G app-group app
 
