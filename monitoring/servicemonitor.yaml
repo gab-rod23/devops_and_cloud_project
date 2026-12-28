@@ -1,4 +1,3 @@
-# Le dice a Prometheus de donde leer las metricas de la app.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -9,8 +8,8 @@ spec:
     matchNames: [default]
   selector:
     matchLabels:
-      app: devops-excercise # La etiqueta del Service
+      app: devops-excercise
   endpoints:
-    - port: http # El nombre del puerto en el Service
+    - port: http
       path: /actuator/prometheus
       interval: 15s

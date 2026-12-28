@@ -1,23 +1,13 @@
 #!/usr/bin/env bash
-# Administra el cluster local de Kind con Terraform.
-# Uso, desde la raiz del repo:
-#   bash scripts/cluster.sh up      # crea y verifica
-#   bash scripts/cluster.sh addons  # instala Traefik, metrics-server y monitoreo
-#   bash scripts/cluster.sh status  # solo verifica
-#   bash scripts/cluster.sh down    # borra todo
 
 set -euo pipefail
 
-# Mismos valores que en terraform/variables.tf
 cluster="devops-pf"
 network="devops-pf-net"
 kubeconfig="$HOME/.kube/devops-pf"
 
-# Kind elige la red leyendo esta variable de entorno: el provider de Terraform
-# no tiene una opcion para eso. Sin ella, los nodos quedan en la red "kind".
 export KIND_EXPERIMENTAL_DOCKER_NETWORK="$network"
 
-# El valor por defecto de docker_host es el de Windows.
 case "$(uname -s)" in
   Linux | Darwin)
     export TF_VAR_docker_host="${TF_VAR_docker_host:-unix:///var/run/docker.sock}"
@@ -42,7 +32,6 @@ show_status() {
   kubectl --kubeconfig "$kubeconfig" get nodes || fail "kubectl no pudo conectarse al cluster"
 }
 
-# install_chart NOMBRE NAMESPACE REPO VERSION VALORES
 install_chart() {
   printf "\n== %s %s\n" "$1" "$4"
   helm upgrade --install "$1" "$1" --repo "$3" --version "$4" --namespace "$2" --create-namespace \

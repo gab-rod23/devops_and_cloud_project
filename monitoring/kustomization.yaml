@@ -1,12 +1,9 @@
-# Se aplica con: kubectl apply -k monitoring/
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
   - servicemonitor.yaml
 
-# Convierte el dashboard en un ConfigMap. Grafana carga solo los que tienen
-# la etiqueta grafana_dashboard.
 configMapGenerator:
   - name: dashboard-devops-excercise
     namespace: monitoring

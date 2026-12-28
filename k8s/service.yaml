@@ -5,10 +5,10 @@ metadata:
   labels:
     app: devops-excercise
 spec:
-  type: ClusterIP # Solo accesible desde adentro del cluster
+  type: ClusterIP
   selector:
-    app: devops-excercise # Los pods con esta etiqueta
+    app: devops-excercise
   ports:
     - name: http
       port: 80
-      targetPort: http # El puerto "http" del contenedor (8080)
+      targetPort: http

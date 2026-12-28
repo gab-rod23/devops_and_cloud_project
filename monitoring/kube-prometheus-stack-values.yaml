@@ -1,11 +1,3 @@
-# Prometheus, Grafana y los componentes que juntan metricas del cluster.
-# Se instala con: scripts/cluster.ps1 addons (o cluster.sh addons)
-#
-# La clave de Grafana no se define aca: el chart genera una al azar y la guarda
-# en un Secret del cluster.
-
-# Version liviana para un cluster local: sin alertas ni los componentes que Kind
-# no deja medir desde afuera del nodo.
 alertmanager:
   enabled: false
 defaultRules:
@@ -22,8 +14,7 @@ kubeScheduler:
 prometheus:
   prometheusSpec:
     scrapeInterval: 15s
-    retention: 2d # Cuantos dias de metricas guarda
-    # Toma cualquier ServiceMonitor del cluster, no solo los de este chart.
+    retention: 2d
     serviceMonitorSelectorNilUsesHelmValues: false
     resources:
       requests:
@@ -33,7 +24,7 @@ prometheus:
         memory: 1Gi
 
 grafana:
-  defaultDashboardsEnabled: false # Solo queda el dashboard del proyecto
+  defaultDashboardsEnabled: false
   resources:
     requests:
       cpu: 50m

@@ -9,7 +9,7 @@ spec:
   rules:
     - http:
         paths:
-          - path: /api # /actuator queda sin exponer hacia afuera
+          - path: /api
             pathType: Prefix
             backend:
               service:
